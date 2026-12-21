@@ -1,0 +1,7 @@
+{
+  "type": "DRIVERS_LICENSE",
+  "documentNumber": "DL-KA-12345678",
+  "issueDate": "2023-06-10",
+  "expiryDate": "2033-06-10",
+  "vehicleClass": "B"
+}
