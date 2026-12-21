@@ -1,11 +1,14 @@
 spring:
   application:
     name: secureid
+  config:
+    # Local development: read secrets from a git-ignored .env file in the project folder.
+    # In production (Vercel) the same names are real environment variables and no file exists.
+    import: optional:file:.env[.properties]
   datasource:
-    # Defaults match docker-compose.yml. Override with env vars in production (Neon).
     url: ${DB_URL:jdbc:postgresql://localhost:5433/secureid}
     username: ${DB_USERNAME:secureid}
-    password: ${DB_PASSWORD:secureid}
+    password: ${DB_PASSWORD}   # no default on purpose: the app refuses to start without it
   jpa:
     hibernate:
       ddl-auto: validate   # Flyway owns the schema; Hibernate only checks it matches
@@ -16,6 +19,19 @@ spring:
 server:
   port: ${PORT:8080}
 
+secureid:
+  jwt:
+    secret: ${JWT_SECRET}   # no default; at least 32 characters
+    issuer: secureid
+    ttl: ${JWT_TTL:15m}     # token lifetime, e.g. 15m
+  bootstrap-admin:
+    # Creates the first ADMIN only when no ADMIN exists yet. Leave empty afterwards.
+    username: ${SECUREID_ADMIN_USERNAME:}
+    password: ${SECUREID_ADMIN_PASSWORD:}
+
 springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
   swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
     path: /swagger-ui.html

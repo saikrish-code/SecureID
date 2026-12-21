@@ -5,6 +5,7 @@ import com.secureid.dto.IssueDocumentRequest;
 import com.secureid.dto.VerifyResponse;
 import com.secureid.service.DocumentService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -18,7 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api")
-@Tag(name = "Documents")
+@Tag(name = "Documents (revoke: ADMIN only)")
+@SecurityRequirement(name = "bearerAuth")
 public class DocumentController {
 
     private final DocumentService service;

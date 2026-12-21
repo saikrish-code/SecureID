@@ -4,14 +4,14 @@ services:
     container_name: secureid-postgres
     environment:
       POSTGRES_DB: secureid
-      POSTGRES_USER: secureid
-      POSTGRES_PASSWORD: secureid   # local development only
+      POSTGRES_USER: ${DB_USERNAME:-secureid}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your .env file (copy .env.example)}
     ports:
       - "5433:5432"   # host 5433, because 5432 is often taken by another local Postgres
     volumes:
       - secureid-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U secureid -d secureid"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
