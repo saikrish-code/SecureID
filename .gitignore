@@ -3,5 +3,15 @@ target/
 *.iml
 .vscode/
 
-# secrets
+# secrets: never commit real values (use .env.example for placeholders)
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Vercel CLI
+.vercel/
+
+# logs
+*.log

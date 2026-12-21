@@ -1,23 +1,52 @@
 spring:
   application:
     name: secureid
+  main:
+    banner-mode: off
   config:
-    # Local development: read secrets from a git-ignored .env file in the project folder.
+    # Local development: read settings from a git-ignored .env file in the project folder.
     # In production (Vercel) the same names are real environment variables and no file exists.
     import: optional:file:.env[.properties]
+
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/secureid}
-    username: ${DB_USERNAME:secureid}
-    password: ${DB_PASSWORD}   # no default on purpose: the app refuses to start without it
+    # PGHOST is the POOLED host (Neon: the "-pooler" host). Used by the app at runtime.
+    # PGSSLMODE defaults to "require"; only local development sets it to "disable".
+    url: jdbc:postgresql://${PGHOST}:${PGPORT:5432}/${PGDATABASE}?sslmode=${PGSSLMODE:require}
+    username: ${PGUSER}
+    password: ${PGPASSWORD}   # no default on purpose: the app refuses to start without it
+    hikari:
+      # Small pool: serverless instances are many and short-lived, and the database pooler
+      # already multiplexes. 5 connections per instance is plenty for this app.
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: 1
+      connection-timeout: 10000   # ms to wait for a free connection (also covers a Neon cold start)
+      idle-timeout: 120000
+      max-lifetime: 300000        # recycle connections every 5 min, before idle ones get dropped
+
+  flyway:
+    enabled: true
+    # Migrations need a DIRECT connection (not the pooler). PGHOST_UNPOOLED is set by the Neon
+    # integration; locally it is unset, so we fall back to PGHOST.
+    url: jdbc:postgresql://${PGHOST_UNPOOLED:${PGHOST}}:${PGPORT:5432}/${PGDATABASE}?sslmode=${PGSSLMODE:require}
+    user: ${PGUSER}
+    password: ${PGPASSWORD}
+
   jpa:
     hibernate:
       ddl-auto: validate   # Flyway owns the schema; Hibernate only checks it matches
     open-in-view: false    # no DB session kept open while rendering the response
-  flyway:
-    enabled: true
+
+  lifecycle:
+    timeout-per-shutdown-phase: 20s   # Vercel sends SIGTERM and allows 30s before killing the container
 
 server:
-  port: ${PORT:8080}
+  port: ${PORT:80}                    # Vercel routes to port 80 unless PORT is set
+  shutdown: graceful                  # finish in-flight requests on SIGTERM
+  forward-headers-strategy: framework # trust X-Forwarded-* from Vercel so generated URLs use https
+  tomcat:
+    threads:
+      max: 40                         # default is 200; a small container does not need that many
+      min-spare: 4
 
 secureid:
   jwt:

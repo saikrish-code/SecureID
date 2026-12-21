@@ -1,0 +1,65 @@
+# SecureID container for Vercel (Container Runtime).  Build locally with:
+#   docker build -f Dockerfile.vercel -t secureid:local .
+
+# ---------- Stage 1: build the jar with Maven ----------
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /build
+
+# Dependencies first: this layer is reused until pom.xml changes.
+COPY pom.xml .
+RUN mvn -B -q dependency:go-offline
+
+COPY src ./src
+# Tests need Docker (Testcontainers), which a build server does not have: run them in CI instead.
+RUN mvn -B -q -Dmaven.test.skip=true package \
+ && java -Djarmode=tools -jar target/secureid.jar extract --destination /build/extracted
+
+
+# ---------- Stage 2: slim Java 21 runtime ----------
+FROM eclipse-temurin:21-jre-alpine
+
+# Run as a normal user, not root.
+RUN addgroup -S app && adduser -S -G app app
+WORKDIR /app
+
+# The "extracted" layout (jar + lib/ folder) starts faster than one big nested jar
+# and lets the JVM use a class-data archive.
+COPY --from=build --chown=app:app /build/extracted/ ./
+
+# Faster startup: train once at build time and save a class-data-sharing (CDS) archive.
+# The JVM maps this archive at start instead of loading and verifying ~10k classes again.
+# The app starts only far enough to load its classes, then exits (no database is contacted),
+# so these values are throw-away placeholders and not secrets.
+RUN JWT_SECRET=build-time-training-run-only-0123456789 PGHOST=localhost PGDATABASE=training \
+    PGUSER=training PGPASSWORD=training \
+    java -Xlog:disable -Xlog:all=off \
+         -XX:ArchiveClassesAtExit=/app/app.jsa \
+         -Dspring.context.exit=onRefresh \
+         -Dspring.flyway.enabled=false \
+         -Dspring.jpa.hibernate.ddl-auto=none \
+         -Dspring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \
+         -Dspring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect \
+         -Dspring.datasource.hikari.initialization-fail-timeout=-1 \
+         -jar secureid.jar \
+ && test -s /app/app.jsa \
+ && chown app:app /app/app.jsa
+
+USER app
+
+# Vercel sends traffic to port 80 unless the PORT environment variable says otherwise.
+EXPOSE 80
+
+# Startup flags (override all of them with the JAVA_OPTS environment variable):
+#  SharedArchiveFile : use the CDS archive created above
+#  TieredStopAtLevel : C1 compiler only, faster warm-up and less memory (fine for a small API)
+#  UseSerialGC       : smallest GC, lowest startup cost on 1-2 vCPU
+#  MaxRAMPercentage  : use up to 75% of the container's memory for the heap
+#  Xss512k           : smaller thread stacks
+ENV JAVA_OPTS="-XX:SharedArchiveFile=/app/app.jsa -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:MaxRAMPercentage=75 -Xss512k"
+
+# Only used by plain Docker/compose; Vercel does its own routing.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
+    CMD wget -q -O /dev/null "http://127.0.0.1:${PORT:-80}/health" || exit 1
+
+# "exec" makes java PID 1, so Vercel's SIGTERM reaches Spring and shutdown is graceful.
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar secureid.jar"]

@@ -1,20 +1,53 @@
+# Local development only. Production runs on Vercel with a Neon database.
+#
+#   docker compose up -d                       -> just Postgres (run the app from Maven)
+#   docker compose --profile container up -d --build
+#                                              -> Postgres + the app built from Dockerfile.vercel
 services:
   postgres:
     image: postgres:17-alpine
     container_name: secureid-postgres
     environment:
-      POSTGRES_DB: secureid
-      POSTGRES_USER: ${DB_USERNAME:-secureid}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your .env file (copy .env.example)}
+      POSTGRES_DB: ${PGDATABASE:-secureid}
+      POSTGRES_USER: ${PGUSER:-secureid}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in your .env file (copy .env.example)}
     ports:
       - "5433:5432"   # host 5433, because 5432 is often taken by another local Postgres
     volumes:
       - secureid-pgdata:/var/lib/postgresql/data
+    networks:
+      default:
+        aliases:
+          - postgres-pooled   # pretends to be Neon's "-pooler" host, to prove the app and Flyway use different hosts
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+  app:
+    profiles: ["container"]
+    build:
+      context: .
+      dockerfile: Dockerfile.vercel
+    container_name: secureid-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres-pooled            # app connections ("pooled" host)
+      PGHOST_UNPOOLED: postgres          # Flyway migrations ("direct" host)
+      PGPORT: "5432"                     # port inside the compose network
+      PGDATABASE: ${PGDATABASE:-secureid}
+      PGUSER: ${PGUSER:-secureid}
+      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in your .env file}
+      PGSSLMODE: disable                 # LOCAL ONLY: the local Postgres has no TLS. Never set this on Vercel.
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your .env file}
+      JWT_TTL: ${JWT_TTL:-15m}
+      SECUREID_ADMIN_USERNAME: ${SECUREID_ADMIN_USERNAME:-}
+      SECUREID_ADMIN_PASSWORD: ${SECUREID_ADMIN_PASSWORD:-}
+    ports:
+      - "8082:80"   # http://localhost:8082 -> container port 80 (Vercel's default)
 
 volumes:
   secureid-pgdata:

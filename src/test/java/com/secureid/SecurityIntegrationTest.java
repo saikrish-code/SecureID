@@ -168,6 +168,20 @@ class SecurityIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.NOT_FOUND, call(HttpMethod.POST, "/api/documents/PP0000000/revoke", admin, null).getStatusCode());
     }
 
+    // ---------- public health check ----------
+
+    @Test
+    void healthIsPublicAndExposesNothingElse() {
+        ResponseEntity<Map> response = call(HttpMethod.GET, "/health", null, null);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(Map.of("status", "UP"), response.getBody());
+    }
+
+    @Test
+    void healthOnlyAllowsGet() {
+        assertEquals(HttpStatus.UNAUTHORIZED, call(HttpMethod.POST, "/health", null, Map.of()).getStatusCode());
+    }
+
     // ---------- login ----------
 
     @Test

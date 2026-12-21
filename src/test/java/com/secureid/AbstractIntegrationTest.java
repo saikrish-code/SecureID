@@ -4,7 +4,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -35,7 +34,6 @@ abstract class AbstractIntegrationTest {
 
     // One container for the whole test run. Spring caches the application context between
     // test classes, so the database it points at must stay up (a per-class container would not).
-    @ServiceConnection
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
     static {
@@ -46,6 +44,14 @@ abstract class AbstractIntegrationTest {
 
     @DynamicPropertySource
     static void secrets(DynamicPropertyRegistry registry) {
+        // Point both the app pool and Flyway at the throwaway database. These override the
+        // PGHOST/PGUSER/... placeholders in application.yml, so tests need no environment variables.
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("spring.flyway.url", postgres::getJdbcUrl);
+        registry.add("spring.flyway.user", postgres::getUsername);
+        registry.add("spring.flyway.password", postgres::getPassword);
         registry.add("secureid.jwt.secret", () -> JWT_SECRET);
         registry.add("secureid.bootstrap-admin.username", () -> ADMIN_USER);
         registry.add("secureid.bootstrap-admin.password", () -> ADMIN_PASSWORD);
