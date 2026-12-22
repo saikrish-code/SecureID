@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SecureID - live demo</title>
+<style>
+  :root{--bg:#0f1420;--card:#171e2e;--line:#2a3550;--text:#e7ecf6;--mute:#93a0ba;--acc:#4f8cff;--ok:#2fbf71;--warn:#f0b43c;--bad:#ef5b5b}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px 18px 60px}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:6px}
+  h1{margin:0;font-size:26px} h1 span{color:var(--acc)}
+  .sub{color:var(--mute);margin:4px 0 20px;max-width:760px}
+  .pill{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+  .pill.up{color:var(--ok);border-color:#1f6b45}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h2{margin:0 0 4px;font-size:16px;display:flex;gap:8px;align-items:center}
+  .num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px}
+  .hint{color:var(--mute);font-size:13px;margin:0 0 12px}
+  label{display:block;font-size:12px;color:var(--mute);margin:8px 0 3px}
+  input,select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0f1522;color:var(--text);font:inherit}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{cursor:pointer;border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;color:#fff;background:var(--acc)}
+  button.alt{background:#2a3550} button.danger{background:var(--bad)} button.big{padding:12px 18px;font-size:15px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .locked{opacity:.5;pointer-events:none}
+  .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:var(--mute)}
+  .who b{color:var(--text)}
+  #console{background:#0b0f19;border:1px solid var(--line);border-radius:12px;padding:12px;height:640px;overflow:auto;font:12.5px/1.45 ui-monospace,Consolas,monospace;position:sticky;top:12px}
+  .entry{border-bottom:1px dashed var(--line);padding:8px 0}
+  .req{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .m{font-weight:700;color:var(--acc)} .st{font-weight:700;padding:1px 7px;border-radius:5px}
+  .s2{background:#14452c;color:#7dffb2}.s4{background:#4a3a10;color:#ffd77a}.s5,.s0{background:#4d1c1c;color:#ff9b9b}
+  pre{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;color:#c8d3ea}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--mute);font-weight:600}
+  .tag{font-size:11px;padding:1px 7px;border-radius:5px;background:#2a3550;color:var(--mute)}
+  .note{font-size:12px;color:var(--mute);margin-top:18px}
+  details{margin-top:10px} summary{cursor:pointer;color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Secure<span>ID</span> <small style="font-size:14px;color:var(--mute);font-weight:400">live demo</small></h1>
+    <span class="pill" id="health">checking API...</span>
+  </header>
+  <p class="sub">A REST API for an identity-document registry: staff register citizens, issue passports, national IDs and driving licences, verify them, revoke them, and every action lands in an audit log. This page calls the real API on this site. Watch the request and response panel on the right.</p>
+
+  <div class="grid">
+    <div>
+      <div class="card" id="authCard">
+        <h2><span class="num">1</span> Sign in</h2>
+        <p class="hint">Staff log in and get a JWT that lasts 15 minutes. The demo account is shared and public, so use fake data only.</p>
+        <div class="actions" style="margin-top:0">
+          <button class="big" id="demoBtn">Try the demo account</button>
+          <button class="alt" id="autoBtn" disabled>Run the full demo automatically</button>
+        </div>
+        <div class="who" id="who">Not signed in.</div>
+        <details>
+          <summary>Sign in with your own staff account</summary>
+          <div class="row">
+            <div><label>Username</label><input id="u" autocomplete="username"></div>
+            <div><label>Password</label><input id="p" type="password" autocomplete="current-password"></div>
+          </div>
+          <div class="actions"><button class="alt" id="loginBtn">Sign in</button></div>
+        </details>
+      </div>
+
+      <div class="card locked" id="s2">
+        <h2><span class="num">2</span> Register a citizen <span class="tag">OFFICER, ADMIN</span></h2>
+        <p class="hint">POST /api/citizens</p>
+        <div class="row">
+          <div><label>Full name</label><input id="cn" value="Asha Example"></div>
+          <div><label>Date of birth</label><input id="cd" type="date" value="1990-04-12"></div>
+        </div>
+        <label>Email</label><input id="ce">
+        <div class="actions"><button id="regBtn">Register citizen</button><button class="alt" id="badRegBtn">Try invalid input</button></div>
+      </div>
+
+      <div class="card locked" id="s3">
+        <h2><span class="num">3</span> Issue a document <span class="tag">OFFICER, ADMIN</span></h2>
+        <p class="hint">POST /api/citizens/{id}/documents. Number formats and validity limits are enforced by the server.</p>
+        <div class="row">
+          <div><label>Citizen id</label><input id="di" type="number" min="1"></div>
+          <div><label>Type</label>
+            <select id="dt"><option value="PASSPORT">Passport</option><option value="NATIONAL_ID">National ID</option><option value="DRIVERS_LICENSE">Driving licence</option></select></div>
+        </div>
+        <div class="row">
+          <div><label>Document number</label><input id="dn"></div>
+          <div id="vcWrap" style="display:none"><label>Vehicle class (A, B or C)</label><input id="vc" value="B" maxlength="1"></div>
+        </div>
+        <div class="row">
+          <div><label>Issue date</label><input id="id" type="date"></div>
+          <div><label>Expiry date</label><input id="ed" type="date"></div>
+        </div>
+        <div class="actions"><button id="issBtn">Issue document</button><button class="alt" id="badIssBtn">Try an expired document</button></div>
+      </div>
+
+      <div class="card locked" id="s4">
+        <h2><span class="num">4</span> Verify or revoke <span class="tag">revoke: ADMIN</span></h2>
+        <p class="hint">GET /api/documents/{number}/verify and POST /api/documents/{number}/revoke</p>
+        <label>Document number</label><input id="vn">
+        <div class="actions">
+          <button id="verBtn">Verify</button>
+          <button class="danger" id="revBtn">Revoke</button>
+        </div>
+      </div>
+
+      <div class="card locked" id="s5">
+        <h2><span class="num">5</span> Audit log <span class="tag">ADMIN</span></h2>
+        <p class="hint">GET /api/audit-logs. Every login, registration, issue, verify and revoke is recorded.</p>
+        <div class="actions" style="margin-top:0"><button id="audBtn">Load audit log</button></div>
+        <div id="audit"></div>
+      </div>
+    </div>
+
+    <div>
+      <div id="console"><div style="color:var(--mute)">Requests and responses will appear here.</div></div>
+    </div>
+  </div>
+  <p class="note">Demo data is fake and may be wiped at any time. Source: the SecureID repository on GitHub.</p>
+</div>
+
+<script>
+const DEMO = { username: 'demo', password: 'SecureID-Demo-2026' };
+const $ = id => document.getElementById(id);
+let token = null, role = null, user = null, expAt = 0, tick = null, lastLogin = null;
+
+const rnd = n => Array.from({length:n}, () => Math.floor(Math.random()*10)).join('');
+const day = (offsetDays, years) => { const d = new Date(); d.setUTCDate(d.getUTCDate()+offsetDays); if (years) d.setUTCFullYear(d.getUTCFullYear()+years); return d.toISOString().slice(0,10); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function newNumber(type){
+  if (type === 'PASSPORT') return 'PP' + rnd(7);
+  if (type === 'NATIONAL_ID') return 'NID-' + rnd(10);
+  const L = () => String.fromCharCode(65 + Math.floor(Math.random()*26));
+  return 'DL-' + L() + L() + '-' + rnd(8);
+}
+function freshForms(){
+  $('ce').value = 'asha.' + rnd(6) + '@example.com';
+  $('id').value = day(-1); $('ed').value = day(-1, 5);
+  $('dn').value = newNumber($('dt').value);
+  $('vcWrap').style.display = $('dt').value === 'DRIVERS_LICENSE' ? '' : 'none';
+}
+$('dt').addEventListener('change', () => { $('dn').value = newNumber($('dt').value); $('vcWrap').style.display = $('dt').value === 'DRIVERS_LICENSE' ? '' : 'none'; });
+
+function log(method, path, status, ms, body){
+  const c = $('console');
+  if (c.firstElementChild && !c.firstElementChild.classList.contains('entry')) c.innerHTML = '';
+  const e = document.createElement('div'); e.className = 'entry';
+  const r = document.createElement('div'); r.className = 'req';
+  const m = document.createElement('span'); m.className = 'm'; m.textContent = method;
+  const p = document.createElement('span'); p.textContent = path;
+  const s = document.createElement('span'); s.className = 'st s' + String(status)[0]; s.textContent = status || 'network error';
+  const t = document.createElement('span'); t.style.color = 'var(--mute)'; t.textContent = ms + ' ms';
+  r.append(m, p, s, t);
+  const pre = document.createElement('pre'); pre.textContent = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
+  e.append(r, pre); c.append(e); c.scrollTop = c.scrollHeight;
+}
+
+async function api(method, path, body, opts = {}){
+  const t0 = performance.now();
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (token && !opts.noAuth) headers['Authorization'] = 'Bearer ' + token;
+  let res, data, text;
+  try {
+    res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    text = await res.text();
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  } catch (err) {
+    log(method, path, 0, Math.round(performance.now()-t0), String(err)); return { ok:false, status:0, data:null };
+  }
+  const shown = (data && data.accessToken) ? { ...data, accessToken: data.accessToken.slice(0,18) + '...(hidden)' } : data;
+  log(method, path, res.status, Math.round(performance.now()-t0), shown);
+  if (res.status === 401 && !opts.noAuth && lastLogin && !opts.retried) {      // token expired: sign in again once
+    if (await login(lastLogin.username, lastLogin.password, true)) return api(method, path, body, { ...opts, retried:true });
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+function parseJwt(t){ try { return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); } catch { return {}; } }
+
+async function login(username, password, quiet){
+  const r = await api('POST', '/api/auth/login', { username, password }, { noAuth:true });
+  if (!r.ok) { if (!quiet) $('who').textContent = 'Sign in failed: ' + (r.data && r.data.message || 'error'); return false; }
+  token = r.data.accessToken; lastLogin = { username, password }; user = username;
+  const claims = parseJwt(token);
+  const roles = [].concat(claims.roles || claims.role || claims.scope || claims.authorities || []).join(' ');
+  role = /ADMIN/.test(roles) ? 'ADMIN' : /OFFICER/.test(roles) ? 'OFFICER' : (username === DEMO.username ? 'ADMIN' : 'OFFICER');
+  expAt = Date.now() + (r.data.expiresInSeconds || 900) * 1000;
+  clearInterval(tick); tick = setInterval(renderWho, 1000); renderWho(); unlock(); return true;
+}
+function renderWho(){
+  const left = Math.max(0, Math.round((expAt - Date.now())/1000));
+  $('who').innerHTML = '';
+  const b = document.createElement('b'); b.textContent = user;
+  $('who').append('Signed in as ', b, ' (' + role + '). Token expires in ' + Math.floor(left/60) + ':' + String(left%60).padStart(2,'0') + '. ');
+  if (left === 0) $('who').append('Expired: the next action signs in again automatically.');
+}
+function unlock(){
+  ['s2','s3','s4','s5'].forEach(id => $(id).classList.remove('locked'));
+  $('autoBtn').disabled = false;
+  $('revBtn').disabled = role !== 'ADMIN'; $('audBtn').disabled = role !== 'ADMIN';
+  $('revBtn').title = $('audBtn').title = role !== 'ADMIN' ? 'Admin only' : '';
+  freshForms();
+}
+
+async function registerCitizen(bad){
+  const body = bad ? { fullName:'', dateOfBirth:'2999-01-01', email:'not-an-email' }
+                   : { fullName:$('cn').value, dateOfBirth:$('cd').value, email:$('ce').value };
+  const r = await api('POST', '/api/citizens', body);
+  if (r.ok) { $('di').value = r.data.id; $('ce').value = 'asha.' + rnd(6) + '@example.com'; }
+  return r;
+}
+async function issueDoc(bad){
+  const type = $('dt').value;
+  const body = bad ? { type:'PASSPORT', documentNumber:'PP' + rnd(7), issueDate:'2015-01-01', expiryDate:'2020-01-01' }
+                   : { type, documentNumber:$('dn').value, issueDate:$('id').value, expiryDate:$('ed').value };
+  if (!bad && type === 'DRIVERS_LICENSE') body.vehicleClass = $('vc').value;
+  const r = await api('POST', '/api/citizens/' + encodeURIComponent($('di').value || 0) + '/documents', body);
+  if (r.ok) { $('vn').value = r.data.documentNumber; $('dn').value = newNumber($('dt').value); }
+  return r;
+}
+const verify = () => api('GET', '/api/documents/' + encodeURIComponent($('vn').value) + '/verify');
+const revoke = () => api('POST', '/api/documents/' + encodeURIComponent($('vn').value) + '/revoke');
+async function loadAudit(){
+  const r = await api('GET', '/api/audit-logs?page=0&size=15');
+  const box = $('audit'); box.innerHTML = '';
+  if (!r.ok) return;
+  const tb = document.createElement('table');
+  const hr = tb.insertRow(); ['#','When','Actor','Action','Entity'].forEach(h => { const th = document.createElement('th'); th.textContent = h; hr.append(th); });
+  r.data.content.forEach(a => { const tr = tb.insertRow(); [a.id, a.createdAt.replace('T',' ').slice(0,19), a.actor, a.action, a.entityType + ' ' + a.entityId].forEach(v => tr.insertCell().textContent = v); });
+  box.append(tb);
+  const n = document.createElement('div'); n.className = 'hint'; n.style.marginTop = '8px'; n.textContent = r.data.totalElements + ' entries in total (newest first).'; box.append(n);
+}
+
+async function autoDemo(){
+  const btns = document.querySelectorAll('button'); btns.forEach(b => b.disabled = true);
+  try {
+    $('console').innerHTML = '';
+    freshForms();
+    if (!await registerCitizen(false)) return; await sleep(700);
+    $('dt').value = 'PASSPORT'; $('dn').value = newNumber('PASSPORT');
+    if (!(await issueDoc(false)).ok) return; await sleep(700);
+    await verify(); await sleep(700);
+    if (role === 'ADMIN') { await revoke(); await sleep(700); await verify(); await sleep(700); await loadAudit(); }
+  } finally { btns.forEach(b => b.disabled = false); unlock(); }
+}
+
+$('demoBtn').onclick = () => login(DEMO.username, DEMO.password);
+$('loginBtn').onclick = () => login($('u').value, $('p').value);
+$('p').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('regBtn').onclick = () => registerCitizen(false);
+$('badRegBtn').onclick = () => registerCitizen(true);
+$('issBtn').onclick = () => issueDoc(false);
+$('badIssBtn').onclick = () => issueDoc(true);
+$('verBtn').onclick = verify;
+$('revBtn').onclick = revoke;
+$('audBtn').onclick = loadAudit;
+$('autoBtn').onclick = autoDemo;
+
+fetch('/health').then(r => r.json()).then(j => { const h = $('health'); h.textContent = 'API ' + j.status; h.classList.add('up'); }).catch(() => { $('health').textContent = 'API unreachable'; });
+</script>
+</body>
+</html>
