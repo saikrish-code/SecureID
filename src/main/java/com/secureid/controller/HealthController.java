@@ -14,6 +14,16 @@ import java.util.Map;
 @Hidden
 public class HealthController {
 
+    /** Public landing response so a browser visit to the site root is not a bare 401. */
+    @GetMapping("/")
+    public Map<String, String> root() {
+        return Map.of(
+                "name", "SecureID",
+                "status", "UP",
+                "health", "/health",
+                "login", "POST /api/auth/login");
+    }
+
     @GetMapping("/health")
     public Map<String, String> health() {
         return Map.of("status", "UP");
